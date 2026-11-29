@@ -14,6 +14,7 @@
 import json
 import os
 import sys
+from decimal import ROUND_HALF_UP, Decimal
 
 import matplotlib
 matplotlib.use('Agg')
@@ -42,6 +43,12 @@ TURNOVER = {'am': 1.0, 'pm': 2.0}        # оборачиваемость мес
 PEAKS = {'am': 'утренний час пик 08:00–09:00', 'pm': 'вечерний час пик 18:00–19:00'}
 
 
+def zr(n, c, q='0.01'):
+    """Загрузка n / c с округлением «половина вверх» по точной дроби: round() у float давал 94/400 = 0,235 -> 0,23
+    и 82/400 = 0,205 -> 0,20 (двоичное 0,2349… и 0,2049…), справка заказчика 28.11.2026."""
+    return float((Decimal(n) / Decimal(c)).quantize(Decimal(q), rounding=ROUND_HALF_UP))
+
+
 def zclass(z):
     return 'низкий' if z < 0.75 else 'средний' if z <= 0.90 else 'высокий'
 
@@ -61,10 +68,10 @@ def calc():
         obj = dict(d_e=arr, d_w=dep, ent=arr + dep, loc_w=arr + dep, loc_e=0, gruz=0)
         calc_ = {s: base[s] + obj[s] for s in exist}
         cap = dict(d_e=P_d, d_w=P_d, ent=P_LOCAL, loc_w=P_LOCAL, loc_e=P_LOCAL, gruz=P_LOCAL)
-        z0 = {s: round(exist[s] / cap[s], 2) for s in exist}
-        z1 = {s: round(calc_[s] / cap[s], 2) for s in exist}
+        z0 = {s: zr(exist[s], cap[s]) for s in exist}
+        z1 = {s: zr(calc_[s], cap[s]) for s in exist}
         out['peaks'][pk] = dict(name=PEAKS[pk], arr=arr, dep=dep, exist=exist, base=base, obj=obj, calc=calc_,
-                                cap=cap, z0=z0, z1=z1, dz={s: round(calc_[s] / cap[s] - exist[s] / cap[s], 3)
+                                cap=cap, z0=z0, z1=z1, dz={s: zr(calc_[s] - exist[s], cap[s], '0.001')
                                                              for s in exist})
     return out
 
