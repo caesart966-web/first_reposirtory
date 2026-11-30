@@ -1,0 +1,15 @@
+{
+  "_comment": "Два рилса о монтаже храмовых дверей в Елпатьеве (церковь Вознесения Господня): ?v=litceh — от лица Литейного цеха №1, ?v=xpto — в стиле X-PTO. Страница tools/video/dveri.html, сборка tools/make-dveri.py. Отрезок src (уже обрезанный файл в reels/dveri/) с from по to растягивается на окно ролика at..until; w×h — размер кадра (1080×1920 во весь экран, 960×600 — карточка). Кадры make-dveri.py нарезает в reels/dveri/_frames/<name>/ по 60 в секунду.",
+  "fps": 60,
+  "duration": 42,
+  "clips": [
+    {"name": "tower",    "src": "tower.mp4",    "from": 0.0, "to": 3.5, "at": 9.75,  "until": 13.25, "w": 1080, "h": 1920},
+    {"name": "entrance", "src": "entrance.mp4", "from": 0.2, "to": 3.7, "at": 12.75, "until": 16.25, "w": 1080, "h": 1920},
+    {"name": "olddoor",  "src": "olddoor.mp4",  "from": 0.2, "to": 6.7, "at": 15.75, "until": 22.25, "w": 1080, "h": 1920},
+    {"name": "carry",    "src": "carry.mp4",    "from": 0.3, "to": 6.8, "at": 21.75, "until": 28.25, "w": 960,  "h": 600},
+    {"name": "drill",    "src": "drill.mp4",    "from": 0.4, "to": 1.9, "at": 30.0,  "until": 31.5,  "w": 1080, "h": 1920},
+    {"name": "foam",     "src": "foam.mp4",     "from": 0.3, "to": 1.8, "at": 31.0,  "until": 32.5,  "w": 1080, "h": 1920},
+    {"name": "nave",     "src": "nave.mp4",     "from": 0.3, "to": 1.8, "at": 32.0,  "until": 33.5,  "w": 1080, "h": 1920},
+    {"name": "open",     "src": "open.mp4",     "from": 1.0, "to": 2.5, "at": 33.0,  "until": 34.5,  "w": 1080, "h": 1920}
+  ]
+}
