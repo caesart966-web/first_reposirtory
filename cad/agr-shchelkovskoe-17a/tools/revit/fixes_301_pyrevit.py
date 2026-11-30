@@ -23,6 +23,9 @@
   6. Зона «Общая площадь»: часть у входа (29,59 м²) включала проекцию лестницы за границей (1,99 м²) — её контур
      срезается по линии y = −379 (как остальная часть контура), площадь зоны 519,28 -> 517,29 м². RUS_Area,
      RUS_Height, RUS_Volume площадей пересчитываются.
+  7. Свес кровли вдоль главного фасада выходил за границу на 100 мм: три полосы свеса целиком за границей
+     (части 427184 …CV, …Cx, …Cd) удаляются, у двух частей (…CR, …C$) вершины за границей переносятся на неё
+     (y = −380), RUS_Volume — по новой геометрии. Так же срезан свес в НПМ и ВПМ (fix_vpm_boundary.py).
 """
 import io
 import json
@@ -136,6 +139,8 @@ def shapes():
               if d.ApplicationId == u'agr17a')
     n = 0
     for guid, vol in sorted(ROOF_VOL.items()):
+        if guid in STAIR['roof_delete'] or guid in [r['guid'] for r in STAIR['roof_clamp']]:
+            continue
         d = ds.get(guid)
         p = d.LookupParameter(u'RUS_Volume') if d else None
         if p is None or p.IsReadOnly:
@@ -143,8 +148,7 @@ def shapes():
             continue
         p.Set(float(vol))
         n += 1
-    log(u'3. RUS_Volume частей кровли 427184: записано %d из %d, сумма %.3f м³' % (n, len(ROOF_VOL),
-                                                                              sum(ROOF_VOL.values())))
+    log(u'3. RUS_Volume частей кровли 427184: записано %d' % n)
     w = ds.get(DUP_WALL)
     if w is None:
         log(u'4. Стена 423961: уже удалена')
@@ -333,6 +337,39 @@ def zone_lines():
         log(u'6. схема площадей «%s»: %.2f м²' % (k, tot[k]))
 
 
+def roof():
+    ds = ds_map()
+    n_del = 0
+    for guid in STAIR['roof_delete']:
+        d = ds.get(guid)
+        if d is not None:
+            doc.Delete(d.Id)
+            n_del += 1
+    log(u'7. полосы свеса кровли за границей участка: удалено %d (из %d)' % (n_del, len(STAIR['roof_delete'])))
+    for r in STAIR['roof_clamp']:
+        d = ds.get(r['guid'])
+        if d is None:
+            log(u'   ОШИБКА: нет части кровли', r['guid'])
+            continue
+        if d.get_BoundingBox(None).Min.Y / MM > -381.0:
+            setp(d, u'RUS_Volume', r['volume'])
+            log(u'7. часть кровли %s: уже в границах участка, объём %.3f м³' % (r['guid'][-4:], r['volume']))
+            continue
+        b = TessellatedShapeBuilder()
+        b.OpenConnectedFaceSet(False)
+        V = r['verts']
+        for f in r['faces']:
+            b.AddFace(TessellatedFace(List[XYZ]([XYZ(V[i][0] * MM, V[i][1] * MM, V[i][2] * MM) for i in f]),
+                                      ElementId.InvalidElementId))
+        b.CloseConnectedFaceSet()
+        b.Target = TessellatedShapeBuilderTarget.AnyGeometry
+        b.Fallback = TessellatedShapeBuilderFallback.Mesh
+        b.Build()
+        d.SetShape(b.GetBuildResult().GetGeometricalObjects())
+        setp(d, u'RUS_Volume', r['volume'])
+        log(u'7. часть кровли %s: свес срезан по границе, объём %.3f м³' % (r['guid'][-4:], r['volume']))
+
+
 def main():
     tr = Transaction(doc, u'Правки 30.11')
     o = tr.GetFailureHandlingOptions()
@@ -343,6 +380,7 @@ def main():
         views()
         grids()
         shapes()
+        roof()
         stair()
         cut_slabs()
         zone_lines()
