@@ -5,20 +5,40 @@
 areas.json пишет patch_ifc.py; по нему рисуются заливка s3 и строки ННП в DXF и XLSX (dwg_export.py). После обрезки
 крылец и террасы по стенам (проверка ЦИМ 27.11.2026) контуры частей, их площади и итог берутся из модели:
 каждая часть зоны сопоставляется с прежней по наибольшему перекрытию. Участок и внутренний контур не меняются.
+
+Модель из Revit (выгрузка «Строим просто») пишет зону не одним IfcSpace из нескольких тел, а отдельным IfcSpace
+на каждую часть (Площадь:467856, 467856.2…): тогда контур части — след её тела в плане, площадь — сумма RUS_Area.
 """
 import json
 import sys
 
 import numpy as np
 import ifcopenshell
+import ifcopenshell.geom
 import ifcopenshell.util.element as ue
 import ifcopenshell.util.placement as up
 from shapely.geometry import Polygon
+from shapely.ops import unary_union
+
+
+def footprint_mm(m, sp):
+    """След тела IfcSpace в плане, мировые координаты в мм (МСК-77), без лишних вершин на прямых."""
+    st = ifcopenshell.geom.settings()
+    st.set('use-world-coords', True)
+    g = ifcopenshell.geom.create_shape(st, sp).geometry
+    V = np.array(g.verts).reshape(-1, 3) * 1000.0
+    F = np.array(g.faces).reshape(-1, 3)
+    fp = unary_union([q for q in (Polygon(V[t, :2]) for t in F) if q.is_valid and q.area > 1.0]).buffer(0)
+    assert fp.geom_type == 'Polygon' and not fp.interiors, fp.geom_type
+    return [tuple(xy) for xy in fp.simplify(0.5).exterior.coords[:-1]]
 
 
 def zone_parts(ar):
     m = ifcopenshell.open(ar)
     z = [s for s in m.by_type('IfcSpace') if ue.get_psets(s).get('RusSet_Common', {}).get('RUS_Name') == 'Общая площадь']
+    if len(z) > 1:                                   # выгрузка из Revit: часть зоны — отдельный IfcSpace
+        out = [footprint_mm(m, s) for s in z]
+        return out, sum(ue.get_psets(s)['RusSet_Quantities']['RUS_Area'] for s in z)
     assert len(z) == 1
     z = z[0]
     Ml = np.array(up.get_local_placement(z.ObjectPlacement))

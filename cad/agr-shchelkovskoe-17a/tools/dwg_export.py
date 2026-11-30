@@ -12,6 +12,7 @@
   техники, приобъектная парковка, маршруты транспорта и пешеходов, покрытие. Координаты модели (МСК), метры.
 * Таблица расчёта площадей: значения считаются по тем же контурам, что и заливки.
 """
+from decimal import Decimal, ROUND_HALF_UP
 import json
 import os
 import sys
@@ -29,6 +30,12 @@ import clean_meta  # noqa: E402
 import frame          # noqa: E402
 import ifc_geom       # noqa: E402
 import sections_ifc as SI  # noqa: E402
+
+
+def r2(x):
+    """До 0,01 м² с округлением половины вверх, как Revit на плане TRM: 5,775 -> 5,78 (float даёт 5,77499…)."""
+    return float(Decimal(repr(round(float(x), 6))).quantize(Decimal('0.01'), ROUND_HALF_UP))
+
 
 FLOOR = 154.85
 AXIS_NAMES = {'З': 'И'}
@@ -216,7 +223,7 @@ def plan(ar_path, areas_path, out_dxf):
     for num, nm, area, poly in sorted(rooms):
         c = poly.representative_point() if num != 2 else Polygon([(10, 13), (11, 13), (11, 14), (10, 14)]).centroid
         axis_bubble(msp, (c.x, c.y + 0.55), str(num), 'АР_Помещения_подписи', r=0.42)
-        text(msp, ('%.2f' % area).replace('.', ','), (c.x, c.y - 0.15), 0.22, 'АР_Помещения_подписи')
+        text(msp, ('%.2f' % r2(area)).replace('.', ','), (c.x, c.y - 0.15), 0.22, 'АР_Помещения_подписи')
 
     # контуры и заливки площадей
     spp = None
@@ -261,8 +268,9 @@ def plan(ar_path, areas_path, out_dxf):
     text(msp, 'Схема плана 1 этажа. Реконструкция нежилого здания под магазин, '
               'г. Москва, Щёлковское шоссе, вл. 17А, стр. 1', (U0, V1 + 3.2), 0.45, 'АР_Надписи',
          TextEntityAlignment.BOTTOM_LEFT)
-    text(msp, 'spp2 — СПП в ГНС %.2f м²; s3 — ННП отдельно стоящего нежилого здания %.2f м²'
-         % (spp.area, nnp.area), (U0, V1 + 2.4), 0.3, 'АР_Надписи', TextEntityAlignment.BOTTOM_LEFT)
+    text(msp, ('spp2 — СПП в ГНС %.2f м²; s3 — ННП отдельно стоящего нежилого здания %.2f м²'
+               % (r2(spp.area), r2(nnp.area))).replace('.', ','), (U0, V1 + 2.4), 0.3, 'АР_Надписи',
+         TextEntityAlignment.BOTTOM_LEFT)
     clean_meta.save_dxf(doc, out_dxf)
     return dict(spp=spp.area, nnp=nnp.area, inner=inner.area, parts=[p.area for p in parts], rooms=rooms,
                 names=list(A['parts'].keys()))
@@ -607,7 +615,7 @@ def xlsx(info, out_xlsx):
     ws2 = wb.create_sheet('Экспликация')
     ws2.append(['№', 'Наименование помещения', 'Площадь, м²'])
     for num, nm, a, _ in sorted(info['rooms']):
-        ws2.append([num, nm, round(a, 2)])               # площади помещений округляются до 0,01 м², как в экспликации
+        ws2.append([num, nm, r2(a)])                     # площади помещений округляются до 0,01 м², как в экспликации
     ws2.append(['', 'Итого', '=SUM(C2:C%d)' % ws2.max_row])
     for row in ws2.iter_rows(min_row=1, max_row=ws2.max_row, max_col=3):
         for c in row:

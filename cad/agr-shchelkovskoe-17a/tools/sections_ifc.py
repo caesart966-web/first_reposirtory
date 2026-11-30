@@ -160,7 +160,8 @@ def far_silhouette(L, F, ca, at, look, sa):
             polys.append(p)
     if not polys:
         return None, None
-    return unary_union(polys).buffer(0), float(d.mean())
+    # щели в 1–3 мм между треугольниками триангуляции Revit давали в силуэте кровли «чёрточки» — закрываются
+    return unary_union(polys).buffer(0.004, join_style=2).buffer(-0.004, join_style=2), float(d.mean())
 
 
 def fill(ax, geom, z, **kw):

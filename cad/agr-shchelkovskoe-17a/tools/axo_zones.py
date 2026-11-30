@@ -129,7 +129,7 @@ def main(ifc_path, areas_path, osm_path, out_png, size=(11.69, 8.63), dpi=300):
         p = p[0]
         ax.add_patch(MPoly([p + [0, size_ * 1.15], p + [-size_, -size_ * 0.55], p + [size_, -size_ * 0.55]],
                            closed=True, fc=color, ec='white', lw=0.5, zorder=20))
-    tri((4.3, -1.0, 0.6), '#D7262C')            # главный вход (юго-западный угол)
+    tri((1.9, 0.6, 0.6), '#D7262C')             # главный вход (юго-западный угол): крыльцо у лестницы, в границах участка
     tri((1.0, 25.1, 0.6), '#2F5597')            # служебный вход (запад)
     tri((20.6, 24.0, 0.6), '#2F5597')           # загрузка с террасы (восток)
     allp = np.vstack([proj(q)[0] for q, *_ in faces] + [sp] + [proj(np.c_[np.array(g_.exterior.coords), np.zeros(len(g_.exterior.coords))])[0] for g_ in ground])

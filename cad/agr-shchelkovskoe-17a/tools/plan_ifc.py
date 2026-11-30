@@ -1,11 +1,12 @@
 """Схема плана первого этажа по модели АР (разрез на высоте 1,0 м от пола).
 
-    python3 plan_ifc.py <AR.ifc> <куда.png> <куда.json>
+    python3 plan_ifc.py <AR.ifc> <куда.png> <куда.json> [areas.json]
 
 Стены, колонны, витражи, окна и двери режутся горизонтальной плоскостью; лестницы,
 пандусы и крыльца ниже разреза показываются проекцией. Помещения окрашены по
 функциональному назначению. Координаты — местные (u вдоль Щёлковского шоссе, v от него).
 """
+from decimal import Decimal, ROUND_HALF_UP
 import json
 import os
 import sys
@@ -28,6 +29,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import frame     # noqa: E402
 import ifc_geom  # noqa: E402
+
+
+def r2(x):
+    """До 0,01 м² с округлением половины вверх, как Revit на плане TRM: 5,775 -> 5,78 (float даёт 5,77499…)."""
+    return float(Decimal(repr(round(float(x), 6))).quantize(Decimal('0.01'), ROUND_HALF_UP))
+
 
 for f_ in ('Montserrat-Regular.ttf', 'Montserrat-Medium.ttf', 'Montserrat-SemiBold.ttf', 'Montserrat-Bold.ttf'):
     p = '/usr/share/fonts/truetype/montserrat/' + f_
@@ -107,7 +114,7 @@ def footprint(V, F):
     return unary_union(tris) if tris else None
 
 
-def draw(ifc_path, out_png, out_json, dpi=300, size=(10.08, 8.62)):
+def draw(ifc_path, out_png, out_json, areas=None, dpi=300, size=(10.08, 8.62)):
     f = ifcopenshell.open(ifc_path)
     S = ifc_geom.spaces(f)
     fig = plt.figure(figsize=size, dpi=dpi)
@@ -137,11 +144,11 @@ def draw(ifc_path, out_png, out_json, dpi=300, size=(10.08, 8.62)):
         zone = ROOM_ZONE[num]
         fill(poly, fc=ZONES[zone][1], ec='none', zorder=1)
         area = ue.get_psets(d['space'])['RusSet_Quantities']['RUS_Area']
-        rooms.append({'num': num, 'name': ROOM_NAME.get(num, nm), 'area': round(float(area), 2), 'zone': zone,
+        rooms.append({'num': num, 'name': ROOM_NAME.get(num, nm), 'area': r2(area), 'zone': zone,
                       'poly': poly})
 
     # крыльца и терраса (открытые планировочные элементы) — по зоне «Общая площадь»
-    parts = json.load(open(os.path.join(HERE, 'out_ifc', 'areas.json')))['parts_world'][1:]
+    parts = json.load(open(areas or os.path.join(HERE, 'out_ifc', 'areas.json')))['parts_world'][1:]
     for pw in parts:
         fill(Polygon(frame.w2l(np.array(pw) / 1000.0)), fc='#EDEDED', ec='none', zorder=1)
 
@@ -275,4 +282,4 @@ def draw(ifc_path, out_png, out_json, dpi=300, size=(10.08, 8.62)):
 
 
 if __name__ == '__main__':
-    draw(sys.argv[1], sys.argv[2], sys.argv[3])
+    draw(*sys.argv[1:5])
