@@ -1,0 +1,630 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Храмовые двери — Елпатьево</title>
+<!--
+  Два рилса об одном объекте: монтаж литых стальных дверей в церкви Вознесения Господня (Елпатьево,
+  Ярославская область, построена между 1814 и 1839). 1080×1920, 60 кадров/с, 42 с. Сборка — tools/make-dveri.py.
+
+    ?v=litceh — от лица заказчика, Литейного цеха №1: тёмный металл и расплав, антиква Literata;
+    ?v=xpto   — тот же монтаж в фирменном синем X-PTO: монтаж делает X-PTO, заказчик — Литейный цех №1.
+
+  Всё движение считается из времени в window.seek(t), CSS-анимаций нет (как в arhangelskoe.html):
+  каждый кадр одинаков при любой скорости машины. Отрезки видео — заранее нарезанные кадры
+  (reels/dveri.json → reels/dveri/_frames/).
+  Текст — только из задания Андрея и превью сайта litceh.ru (название, «литьё из металла под заказ»,
+  «чугун, сталь, алюминий, бронза», «отливки любой сложности»). Фирменных цветов и знака цеха
+  у нас нет (сайт закрыт из среды сборки) — оформление цеха подобрано по смыслу и меняется в THEME.
+  Нижние ~350 px и правый край в Reels закрывают кнопки — надписи стоят выше и левее.
+-->
+<style>
+  @font-face { font-family: "Display"; src: url("../../assets/fonts/geologica-cyrillic.woff2") format("woff2"); font-weight: 300 800; unicode-range: U+0400-04FF, U+2116; }
+  @font-face { font-family: "Display"; src: url("../../assets/fonts/geologica-latin.woff2") format("woff2"); font-weight: 300 800; unicode-range: U+0000-03FF, U+2000-206F; }
+  @font-face { font-family: "Text"; src: url("../../assets/fonts/inter-cyrillic.woff2") format("woff2"); font-weight: 300 800; unicode-range: U+0400-04FF, U+2116; }
+  @font-face { font-family: "Text"; src: url("../../assets/fonts/inter-latin.woff2") format("woff2"); font-weight: 300 800; unicode-range: U+0000-03FF, U+2000-206F; }
+  @font-face { font-family: "Mono"; src: url("../../assets/fonts/mono-cyrillic.woff2") format("woff2"); font-weight: 300 800; unicode-range: U+0400-04FF, U+2116; }
+  @font-face { font-family: "Mono"; src: url("../../assets/fonts/mono-latin.woff2") format("woff2"); font-weight: 300 800; unicode-range: U+0000-03FF, U+2000-206F; }
+  @font-face { font-family: "Serif"; src: url("reels/arhangelskoe/fonts/literata-cyrillic.woff2") format("woff2"); font-weight: 200 900; unicode-range: U+0400-04FF, U+2116; }
+  @font-face { font-family: "Serif"; src: url("reels/arhangelskoe/fonts/literata-latin.woff2") format("woff2"); font-weight: 200 900; unicode-range: U+0000-03FF, U+2000-206F; }
+  @font-face { font-family: "Serif"; font-style: italic; src: url("reels/arhangelskoe/fonts/literata-cyrillic-italic.woff2") format("woff2"); font-weight: 200 900; unicode-range: U+0400-04FF, U+2116; }
+  @font-face { font-family: "Serif"; font-style: italic; src: url("reels/arhangelskoe/fonts/literata-latin-italic.woff2") format("woff2"); font-weight: 200 900; unicode-range: U+0000-03FF, U+2000-206F; }
+
+  /* оформление по умолчанию — Литейный цех: тёмный металл, расплав */
+  :root { --bg: #110e0c; --bg2: #241a13; --acc: #ff6a13; --acc2: #ffb24a; --soft: #ffd29a; --ink-dim: rgba(255, 236, 214, .78);
+    --head: "Serif", serif; --head-w: 800; --head-ls: -.012em; --glow: rgba(255, 106, 19, .5); }
+  body.v-xpto { --bg: #0b1828; --bg2: #102640; --acc: #1f6feb; --acc2: #8ab8ff; --soft: #bcd6ff; --ink-dim: rgba(220, 234, 255, .8);
+    --head: "Display", sans-serif; --head-w: 800; --head-ls: -.02em; --glow: rgba(31, 111, 235, .5); }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: var(--bg); }
+  body { font-family: "Text", sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  .stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--bg); }
+  .abs { position: absolute; inset: 0; }
+
+  /* ---------- кадры ---------- */
+  .shot { position: absolute; inset: 0; overflow: hidden; opacity: 0; }
+  .cam { position: absolute; transform-origin: 50% 50%; }
+  .cam img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .grade { position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(180deg, rgba(0, 0, 0, .34) 0%, rgba(0, 0, 0, 0) 20%, rgba(0, 0, 0, 0) 38%, rgba(0, 0, 0, .6) 58%, rgba(0, 0, 0, .92) 100%); }
+  .tint { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: soft-light; opacity: .55; }
+  body:not(.v-xpto) .tint { background: linear-gradient(160deg, rgba(255, 140, 60, .55), rgba(30, 18, 10, .5)); }
+  body.v-xpto .tint { background: linear-gradient(160deg, rgba(90, 150, 255, .45), rgba(8, 20, 40, .5)); }
+
+  /* карточка видео + характеристики */
+  .blurbg { position: absolute; inset: -120px; filter: blur(40px) brightness(.36) saturate(1.1); }
+  .blurbg img { width: 100%; height: 100%; object-fit: cover; }
+  .card { position: absolute; left: 60px; top: 300px; width: 960px; height: 600px; border-radius: 30px; overflow: hidden;
+    box-shadow: 0 40px 90px rgba(0, 0, 0, .6), 0 0 0 2px rgba(255, 255, 255, .12); }
+  .card img { width: 100%; height: 100%; display: block; }
+  .card .chip { position: absolute; left: 26px; top: 24px; font: 700 24px/1 "Mono", monospace; letter-spacing: .14em;
+    padding: 12px 16px; border-radius: 10px; background: rgba(0, 0, 0, .55); color: var(--acc2); text-transform: uppercase; }
+  .specs { position: absolute; left: 60px; right: 60px; top: 950px; display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+  .spec { position: relative; padding: 30px 32px 28px; border-radius: 26px; background: rgba(255, 255, 255, .06);
+    box-shadow: inset 0 0 0 2px rgba(255, 255, 255, .1); overflow: hidden; }
+  .spec::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: linear-gradient(180deg, var(--acc2), var(--acc)); }
+  .spec .v { font: var(--head-w) 112px/1 var(--head); letter-spacing: -.03em; font-variant-numeric: tabular-nums;
+    background: linear-gradient(180deg, #fff 25%, var(--soft) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .spec .v small { font-size: 52px; margin-left: 8px; letter-spacing: 0; }
+  .spec .k { margin-top: 14px; font: 600 36px/1.2 "Text", sans-serif; color: var(--ink-dim); }
+
+  /* свет */
+  .leak { position: absolute; inset: -20%; pointer-events: none; mix-blend-mode: screen; opacity: 0;
+    background: radial-gradient(ellipse 55% 45% at var(--lx, 30%) var(--ly, 40%), var(--leak1), var(--leak2) 45%, rgba(0, 0, 0, 0) 75%); }
+  body:not(.v-xpto) .leak { --leak1: rgba(255, 170, 80, .95); --leak2: rgba(255, 90, 20, .35); }
+  body.v-xpto .leak { --leak1: rgba(150, 195, 255, .9); --leak2: rgba(31, 111, 235, .35); }
+  .flash { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+  body:not(.v-xpto) .flash { background: #ffe2b8; }
+  body.v-xpto .flash { background: #e6f0ff; }
+  .vignette { position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse 85% 70% at 50% 45%, rgba(0, 0, 0, 0) 58%, rgba(0, 0, 0, .42) 100%); }
+
+  /* ---------- надписи ---------- */
+  .txt { position: absolute; left: 72px; right: 140px; }
+  .txt.center { left: 60px; right: 60px; text-align: center; }
+  .ln { display: block; overflow: hidden; padding: .06em 0 .14em; margin: -.06em 0 -.14em; }
+  .ln > span { display: inline-block; }
+  .tag { font: 700 30px/1.2 "Mono", monospace; letter-spacing: .2em; text-transform: uppercase; color: var(--acc2); text-shadow: 0 2px 12px rgba(0, 0, 0, .7); }
+  .head { font-family: var(--head); font-weight: var(--head-w); letter-spacing: var(--head-ls); }
+  .head em { font-style: normal; color: var(--acc2); }
+  .sub { font: 500 46px/1.25 "Text", sans-serif; color: var(--ink-dim); }
+  .it { font-family: "Serif", serif; font-style: italic; font-weight: 400; }
+  .shadowed { text-shadow: 0 4px 34px rgba(0, 0, 0, .5), 0 1px 3px rgba(0, 0, 0, .4); }
+  .rule { height: 4px; width: 220px; background: linear-gradient(90deg, var(--acc2), var(--acc) 60%, rgba(0, 0, 0, 0)); transform-origin: 0 50%; border-radius: 2px; }
+  .center .rule { margin: 0 auto; width: 360px; transform-origin: 50% 50%; background: linear-gradient(90deg, rgba(0, 0, 0, 0), var(--acc2), rgba(0, 0, 0, 0)); }
+  .chips { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 34px; }
+  .center .chips { justify-content: center; }
+  .chips span { display: inline-flex; align-items: center; gap: 14px; padding: 16px 26px 16px 22px; border-radius: 999px;
+    font: 600 36px/1 "Text", sans-serif; background: rgba(0, 0, 0, .45); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--acc2) 45%, transparent); }
+  .chips span::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 14px var(--acc); }
+
+  /* значок в углу на кадрах */
+  .brand { position: absolute; left: 60px; top: 190px; display: flex; align-items: center; gap: 16px; opacity: 0; }
+  .brand svg { width: 58px; height: 58px; color: #fff; filter: drop-shadow(0 2px 10px rgba(0, 0, 0, .5)); }
+  .brand b { font: 800 34px/1 "Display", sans-serif; letter-spacing: .02em; text-shadow: 0 2px 14px rgba(0, 0, 0, .55); }
+  .brand .lc { font: 700 26px/1.1 "Mono", monospace; letter-spacing: .18em; text-transform: uppercase; text-shadow: 0 2px 14px rgba(0, 0, 0, .7); }
+  .brand .lc i { font: 900 50px/1 "Serif", serif; font-style: normal; letter-spacing: -.02em; color: var(--acc2); margin-left: 10px; vertical-align: -6px; }
+
+  /* ---------- графические сцены ---------- */
+  .scene { position: absolute; inset: 0; opacity: 0; overflow: hidden;
+    background: radial-gradient(ellipse 90% 60% at 50% 42%, var(--bg2), var(--bg) 72%); }
+  .scene .glow { position: absolute; width: 1300px; height: 1300px; left: -110px; top: 150px; border-radius: 50%;
+    background: radial-gradient(circle, var(--glow), rgba(0, 0, 0, 0) 62%); }
+  .scene .grid i { position: absolute; background: color-mix(in srgb, var(--acc2) 10%, transparent); transform-origin: 0 0; }
+  .sparks { position: absolute; inset: 0; pointer-events: none; }
+  .sparks i { position: absolute; left: 0; top: 0; width: 6px; height: 6px; border-radius: 50%;
+    background: radial-gradient(circle, #fff6d8 0, #ffc05a 35%, rgba(255, 110, 20, 0) 70%); }
+  body.v-xpto .sparks i { background: radial-gradient(circle, #ffffff 0, #9cc3ff 35%, rgba(31, 111, 235, 0) 70%); }
+  /* расплав: полоса металла, которая «наливается» */
+  .melt { position: absolute; left: 0; right: 0; height: 520px; bottom: -40px; opacity: .9;
+    background: radial-gradient(ellipse 60% 60% at 50% 100%, rgba(255, 120, 30, .55), rgba(255, 80, 10, .18) 45%, rgba(0, 0, 0, 0) 75%); }
+  .word { position: absolute; left: 0; right: 0; text-align: center; }
+  .word span { display: inline-block; }
+  .lc-top { font: 700 46px/1 "Mono", monospace; letter-spacing: .42em; text-transform: uppercase; color: #f3e6d6; margin-right: -.42em; }
+  .lc-num { font: 900 380px/0.9 "Serif", serif; letter-spacing: -.05em; color: transparent;
+    /* верхний слой — холодная форма, нижний — расплав; уровень --lvl опускается, и металл «наливается» снизу */
+    background: linear-gradient(180deg, #2c211a 0, #3b2b20 var(--lvl, 100%), rgba(0, 0, 0, 0) var(--lvl, 100%)),
+      linear-gradient(180deg, #fff6dc 0%, #ffd27a 30%, #ff8a2a 62%, #e2520f 86%, #9a3308 100%);
+    -webkit-background-clip: text; background-clip: text; filter: drop-shadow(0 18px 60px rgba(255, 106, 19, .55)); }
+  .lc-num .no { font-size: 220px; vertical-align: 70px; margin-right: 18px; }
+  .slogan { position: absolute; left: 60px; right: 60px; text-align: center; }
+  .slogan .l1 { font: 600 54px/1.2 "Text", sans-serif; }
+  .slogan .l2 { font: 500 44px/1.3 "Text", sans-serif; color: var(--acc2); margin-top: 12px; }
+  .divider { position: absolute; left: 50%; width: 440px; margin-left: -220px; height: 3px; border-radius: 2px;
+    background: linear-gradient(90deg, rgba(0, 0, 0, 0), var(--acc2), rgba(0, 0, 0, 0)); }
+  .metals { position: absolute; left: 72px; right: 72px; top: 560px; }
+  .metal { display: flex; align-items: baseline; gap: 26px; padding: 18px 0 22px; border-bottom: 2px solid rgba(255, 255, 255, .1); }
+  .metal .n { font: 700 28px/1 "Mono", monospace; color: var(--acc2); width: 70px; }
+  .metal .w { font: 800 118px/1 "Serif", serif; letter-spacing: -.02em; color: transparent; -webkit-background-clip: text; background-clip: text; }
+  .metal .e { font: 600 30px/1 "Mono", monospace; letter-spacing: .14em; color: rgba(255, 255, 255, .5); margin-left: auto; }
+  .mark { position: absolute; left: 50%; overflow: visible; color: #fff; }
+  .xword { position: absolute; left: 0; right: 0; text-align: center; font: 800 150px/1 "Display", sans-serif; letter-spacing: .02em; }
+  .xword span { display: inline-block; }
+  .contacts { position: absolute; left: 140px; right: 120px; display: flex; flex-direction: column; gap: 26px; }
+  .contacts div { display: flex; align-items: center; gap: 26px; font: 600 50px/1 "Text", sans-serif; }
+  .contacts .ic { width: 80px; height: 80px; border-radius: 22px; flex: none; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--acc) 18%, transparent); box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--acc2) 35%, transparent); }
+  .contacts .ic svg { width: 42px; height: 42px; color: var(--acc2); }
+  .contacts .ic img { width: 56px; height: 56px; }
+  .contacts .note { font: 500 34px/1.3 "Text", sans-serif; color: var(--ink-dim); margin-top: 10px; display: block; }
+  .partner { position: absolute; left: 60px; right: 60px; text-align: center; font: 500 34px/1.35 "Text", sans-serif; color: var(--ink-dim); }
+  .partner b { color: #fff; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="stage" id="stage">
+  <div id="shots"></div>
+  <div class="leak" id="leak"></div>
+  <div class="vignette"></div>
+  <div id="texts"></div>
+  <div class="brand" id="brand"></div>
+  <section class="scene" id="intro"></section>
+  <section class="scene" id="about"></section>
+  <section class="scene" id="final"></section>
+  <div class="flash" id="flash"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  var W = 1080, H = 1920, DIR = 'reels/dveri/';
+  var V = /[?&]v=xpto/.test(location.search) ? 'xpto' : 'litceh';
+  document.body.classList.add('v-' + V);
+
+  /* ---------- плавности ---------- */
+  function clamp(x, a, b) { return Math.max(a === undefined ? 0 : a, Math.min(b === undefined ? 1 : b, x)); }
+  function prog(t, a, d) { return clamp((t - a) / d); }
+  var E = {
+    out3: function (x) { return 1 - Math.pow(1 - x, 3); },
+    out5: function (x) { return 1 - Math.pow(1 - x, 5); },
+    in3: function (x) { return x * x * x; },
+    io: function (x) { return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; },
+    sine: function (x) { return -(Math.cos(Math.PI * x) - 1) / 2; },
+    back: function (x) { var c = 1.4; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); }
+  };
+  function lerp(a, b, u) { return a + (b - a) * u; }
+  function pair(v, u) { return Array.isArray(v) ? lerp(v[0], v[1], u) : (v || 0); }
+  function el(tag, cls, html) { var n = document.createElement(tag); if (cls) n.className = cls; if (html != null) n.innerHTML = html; return n; }
+  /* детерминированный «случай»: кадр зависит только от t */
+  function rnd(i) { var x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); }
+
+  /* ---------- кадры ----------
+     t0 — начало наплыва, f — его длина, until — когда кадр закрыт следующим. Камера едет линейно. */
+  var SHOTS = [
+    { clip: 'tower',    t0: 9.75,  f: .45, until: 13.25, mv: { s: [1.16, 1.04], x: [0, 0], y: [.3, -.2] } },
+    { clip: 'entrance', t0: 12.75, f: .45, until: 16.25, mv: { s: [1.04, 1.12], x: [0, 0], y: [0, 0] } },
+    { clip: 'olddoor',  t0: 15.75, f: .45, until: 22.25, mv: { s: [1.03, 1.12], x: [-.2, .2], y: [.4, .1] } },
+    { card: 'carry',    t0: 21.75, f: .45, until: 28.25 },
+    /* монтаж: смены каждую секунду, в сильную долю */
+    { img: 'chip.jpg',  t0: 28.0,  f: .12, until: 29.25, mv: { s: [1.14, 1.04], x: [.2, -.1], y: [0, 0] } },
+    { img: 'mark.jpg',  t0: 29.0,  f: .12, until: 30.25, mv: { s: [1.04, 1.16], x: [0, 0], y: [-.3, .3], r: [-2, 1] } },
+    { clip: 'drill',    t0: 30.0,  f: .12, until: 31.25, mv: { s: [1.12, 1.04], x: [0, 0], y: [0, 0] } },
+    { clip: 'foam',     t0: 31.0,  f: .12, until: 32.25, mv: { s: [1.04, 1.14], x: [0, 0], y: [0, 0] } },
+    { clip: 'nave',     t0: 32.0,  f: .12, until: 33.25, mv: { s: [1.10, 1.02], x: [0, 0], y: [0, 0] } },
+    { clip: 'open',     t0: 33.0,  f: .12, until: 34.25, mv: { s: [1.02, 1.10], x: [0, 0], y: [.2, -.2] } },
+    { img: 'portal.jpg', t0: 34.0, f: .3,  until: 38.25, mv: { s: [1.22, 1.06], x: [0, 0], y: [.4, -.1] }, dim: .15 }
+  ];
+
+  /* ---------- надписи по вариантам ---------- */
+  var OBJ = [
+    { html: 'Объект', cls: 'tag' },
+    { html: 'Церковь Вознесения Господня', cls: 'head shadowed', size: 92, d: .12, words: true },
+    { rule: true, d: .9 },
+    { html: 'Елпатьево, Ярославская область', cls: 'sub shadowed', d: 1.05 },
+    { html: 'построена между 1814 и 1839 годами', cls: 'sub it shadowed', size: 44, d: 1.25 } ];
+  var TEXTS = {
+    litceh: [
+      { cls: 'txt', bottom: 420, in: 10.15, out: 15.85, lines: OBJ },
+      { cls: 'txt', bottom: 420, in: 16.25, out: 21.75, lines: [
+        { html: 'Наша работа', cls: 'tag' },
+        { html: 'Храмовые двери', cls: 'head shadowed', size: 120, d: .1 },
+        { html: 'отлиты из <em>стали</em>', cls: 'head shadowed', size: 96, d: .45 } ] },
+      { cls: 'txt', top: 330, in: 28.25, out: 33.8, lines: [
+        { html: 'Елпатьево', cls: 'tag' },
+        { html: 'Установка<br>на объекте', cls: 'head shadowed', size: 104, d: .1 } ] },
+      { cls: 'txt center', bottom: 470, in: 34.45, out: 37.85, lines: [
+        { html: 'Церковь Вознесения Господня', cls: 'tag' },
+        { html: 'Новые двери<br>для храма XIX века', cls: 'head shadowed', size: 92, d: .15 } ] }
+    ],
+    xpto: [
+      { cls: 'txt', bottom: 420, in: 10.15, out: 15.85, lines: OBJ },
+      { cls: 'txt', bottom: 420, in: 16.25, out: 21.75, lines: [
+        { html: 'Монтаж X-PTO', cls: 'tag' },
+        { html: 'Храмовые двери', cls: 'head shadowed', size: 116, d: .1 },
+        { html: 'литые, <em>из стали</em>', cls: 'head shadowed', size: 92, d: .45 } ] },
+      { cls: 'txt', top: 330, in: 28.25, out: 33.8, lines: [
+        { html: 'Команда X-PTO', cls: 'tag' },
+        { html: 'Монтаж<br>на объекте', cls: 'head shadowed', size: 110, d: .1 } ] },
+      { cls: 'txt center', bottom: 470, in: 34.45, out: 37.85, lines: [
+        { html: 'Заказчик — Литейный цех №1', cls: 'tag' },
+        { html: 'Литые двери —<br>на своём месте', cls: 'head shadowed', size: 96, d: .15 } ] }
+    ]
+  }[V];
+
+  var SPECS = [
+    { v: 3, k: 'двери' }, { v: 3, pre: '>', unit: 'м', k: 'высота каждой' },
+    { v: 140, unit: 'кг', k: 'рама' }, { v: 210, unit: 'кг', k: 'дверь' } ];
+
+  var stage = document.getElementById('stage'), shotsBox = document.getElementById('shots');
+  var CLIPS = {}, scenes = {};
+
+  function cover(w, h, bw, bh) { var k = Math.max(bw / w, bh / h); return { w: w * k, h: h * k }; }
+  function frameSrc(c, i) { return DIR + '_frames/' + c.name + '/' + String(i + 1).padStart(4, '0') + '.jpg'; }
+
+  function buildShot(S) {
+    var sh = el('div', 'shot'), cam = el('div', 'cam'), img = new Image();
+    sh.appendChild(cam); S.el = sh; S.cam = cam; S.imgEl = img;
+    if (S.card) {
+      var c = CLIPS[S.card]; S.clipObj = c;
+      var bg = el('div', 'blurbg'), bgi = new Image(); bgi.src = frameSrc(c, 0); bg.appendChild(bgi); S.bgImg = bgi;
+      cam.style.cssText = 'left:0;top:0;width:' + W + 'px;height:' + H + 'px'; cam.appendChild(bg);
+      var card = el('div', 'card'); img.src = frameSrc(c, 0); card.appendChild(img);
+      card.appendChild(el('span', 'chip', 'Елпатьево · монтаж'));
+      sh.appendChild(card); S.cardEl = card;
+      var sp = el('div', 'specs'); S.specs = SPECS.map(function (q) {
+        var b = el('div', 'spec', '<div class="v"></div><div class="k">' + q.k + '</div>'); sp.appendChild(b);
+        return { q: q, n: b, v: b.querySelector('.v') };
+      });
+      sh.appendChild(sp);
+    } else {
+      var w, h;
+      if (S.clip) { var cl = CLIPS[S.clip]; S.clipObj = cl; w = cl.w; h = cl.h; img.src = frameSrc(cl, 0); }
+      else { img.src = DIR + S.img; w = S.w; h = S.h; }
+      var box = cover(w, h, W, H); S.bw = box.w; S.bh = box.h;
+      cam.style.cssText = 'width:' + box.w + 'px;height:' + box.h + 'px;left:' + (W - box.w) / 2 + 'px;top:' + (H - box.h) / 2 + 'px';
+      cam.appendChild(img);
+      sh.appendChild(el('div', 'tint')); sh.appendChild(el('div', 'grade'));
+      if (S.dim) { var d = el('div', 'abs'); d.style.background = 'rgba(0,0,0,' + S.dim + ')'; sh.appendChild(d); }
+    }
+    shotsBox.appendChild(sh);
+  }
+
+  function buildText(T) {
+    var box = el('div', T.cls); if (T.bottom != null) box.style.bottom = T.bottom + 'px'; if (T.top != null) box.style.top = T.top + 'px';
+    T.el = box; T.parts = [];
+    T.lines.forEach(function (L, k) {
+      var d = L.d || 0;
+      if (L.rule) { var r = el('div', 'rule'); r.style.margin = box.classList.contains('center') ? '30px auto 26px' : '30px 0 26px'; box.appendChild(r); T.parts.push({ kind: 'rule', n: r, d: d }); return; }
+      if (L.chips) {
+        var cw = el('div', 'chips'); L.chips.forEach(function (c, i) { var s = el('span', '', c); cw.appendChild(s); T.parts.push({ kind: 'chip', n: s, d: d + i * .22 }); });
+        box.appendChild(cw); return;
+      }
+      var ln = el('div', 'ln ' + L.cls); if (L.size) { ln.style.fontSize = L.size + 'px'; ln.style.lineHeight = '1.05'; }
+      if (k > 0 && !/tag/.test(L.cls)) ln.style.marginTop = '12px';
+      if (/tag/.test(L.cls)) ln.style.marginBottom = '20px';
+      if (L.words) {
+        ln.style.overflow = 'visible';
+        L.html.split(' ').forEach(function (w, i) {
+          var m = el('span', ''); m.style.cssText = 'display:inline-block;overflow:hidden;vertical-align:top;padding:.06em 0 .16em;margin:-.06em 0 -.16em';
+          var s = el('span', '', w); s.style.display = 'inline-block'; m.appendChild(s); ln.appendChild(m); ln.appendChild(document.createTextNode(' '));
+          T.parts.push({ kind: 'line', n: s, d: d + i * .09 });
+        });
+      } else {
+        var s = el('span', '', L.html); ln.appendChild(s); T.parts.push({ kind: 'line', n: s, d: d, ls: /tag/.test(L.cls) });
+      }
+      box.appendChild(ln);
+    });
+    document.getElementById('texts').appendChild(box);
+  }
+
+  /* ---------- общие детали сцен ---------- */
+  function buildGrid(host) {
+    var g = el('div', 'grid'), list = [];
+    for (var i = 0; i < 9; i++) { var h = el('i'); h.style.cssText = 'left:0;width:100%;height:2px;top:' + (180 + i * 200) + 'px'; g.appendChild(h); list.push({ n: h, d: i * .05, ax: 'x' }); }
+    for (var j = 0; j < 6; j++) { var v = el('i'); v.style.cssText = 'top:0;height:100%;width:2px;left:' + (90 + j * 180) + 'px'; g.appendChild(v); list.push({ n: v, d: .1 + j * .06, ax: 'y' }); }
+    host.appendChild(g); return list;
+  }
+  function animGrid(list, t, t0) {
+    list.forEach(function (g) { var u = E.out3(prog(t, t0 + g.d, 1.1)); g.n.style.transform = g.ax === 'x' ? 'scaleX(' + u + ')' : 'scaleY(' + u + ')'; });
+  }
+  /* искры: летят вверх из нижней трети, у каждой свой период — картина не повторяется */
+  function buildSparks(host, n) {
+    var box = el('div', 'sparks'), list = [];
+    for (var i = 0; i < n; i++) { var s = el('i'); box.appendChild(s); list.push({ n: s, x: rnd(i) * W, p: 1.6 + rnd(i + 50) * 2.4, o: rnd(i + 99), sz: .6 + rnd(i + 7) * 1.8, drift: (rnd(i + 3) - .5) * 260 }); }
+    host.appendChild(box); return list;
+  }
+  function animSparks(list, t, k) {
+    list.forEach(function (s) {
+      var ph = ((t / s.p) + s.o) % 1, y = H * (.95 - ph * .9), x = s.x + s.drift * ph + Math.sin((t + s.o * 9) * 2) * 18;
+      var a = Math.sin(ph * Math.PI) * k;
+      s.n.style.transform = 'translate(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px) scale(' + (s.sz * (1 - ph * .6)).toFixed(2) + ')';
+      s.n.style.opacity = a.toFixed(3);
+    });
+  }
+  function animLine(n, t, t0, dur) { var u = E.out5(prog(t, t0, dur || .9)); n.style.transform = 'translateY(' + (108 * (1 - u)) + '%)'; }
+  function animWord(spans, t, t0, step) {
+    spans.forEach(function (s, i) {
+      var u = E.out5(prog(t, t0 + i * (step || .07), .7));
+      s.style.opacity = String(u); s.style.transform = 'translateY(' + (70 * (1 - u)) + 'px)'; s.style.filter = 'blur(' + (12 * (1 - u)) + 'px)';
+    });
+  }
+  function letters(host, cls, text, top) {
+    var w = el('div', 'word ' + cls); w.style.top = top + 'px';
+    var spans = text.split('').map(function (ch) { var s = el('span', '', ch === ' ' ? '&nbsp;' : ch); w.appendChild(s); return s; });
+    host.appendChild(w); return { box: w, spans: spans };
+  }
+  function slogan(host, top, l1, l2) {
+    var sl = el('div', 'slogan', '<div class="ln l1"><span>' + l1 + '</span></div>' + (l2 ? '<div class="ln l2"><span>' + l2 + '</span></div>' : ''));
+    sl.style.top = top + 'px'; host.appendChild(sl); return [].slice.call(sl.querySelectorAll('.ln span'));
+  }
+  function divider(host, top) { var d = el('div', 'divider'); d.style.top = top + 'px'; host.appendChild(d); return d; }
+  /* сцена появляется и уходит наплывом с лёгким увеличением */
+  function sceneOpacity(sc, t, a, b) {
+    var i = E.io(prog(t, a - .15, .5)), o = b == null ? 0 : E.io(prog(t, b, .6));
+    var v = Math.min(i, 1 - o);
+    sc.style.opacity = String(v);
+    sc.style.transform = 'scale(' + (1.05 - .05 * i + .06 * o) + ')';
+    sc.style.filter = o > 0 ? 'blur(' + (6 * o) + 'px)' : '';
+    sc.style.display = v > 0 ? '' : 'none';
+    return v > 0;
+  }
+
+  /* ---------- знак X-PTO ---------- */
+  function buildMark(host, size, top) {
+    var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 64 64'); svg.setAttribute('class', 'mark');
+    svg.style.cssText = 'width:' + size + 'px;height:' + size + 'px;margin-left:' + (-size / 2) + 'px;top:' + top + 'px';
+    svg.innerHTML =
+      '<defs><linearGradient id="sh' + top + '" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="0"/>' +
+      '<stop offset=".5" stop-color="#fff" stop-opacity=".9"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>' +
+      '<clipPath id="cp' + top + '"><path d="M27 32 H37 L16 56 H6 Z M48 8 H58 L37 32 H27 Z M6 8 H16 L58 56 H48 Z"/></clipPath></defs>' +
+      '<path class="pc" fill="currentColor" fill-opacity="0" stroke="#fff" stroke-width=".7" pathLength="1" fill-rule="evenodd" d="M6 8 H16 L58 56 H48 Z M13.375 13 H17.375 L50.625 51 H46.625 Z"/>' +
+      '<path class="pa" fill="#1f6feb" fill-rule="evenodd" d="M27 32 H37 L16 56 H6 Z M30 32 H34 L17.375 51 H13.375 Z"/>' +
+      '<path class="pb" fill="currentColor" fill-rule="evenodd" d="M48 8 H58 L37 32 H27 Z M46.625 13 H50.625 L34 32 H30 Z"/>' +
+      '<path class="pc2" fill="currentColor" fill-rule="evenodd" d="M6 8 H16 L58 56 H48 Z M13.375 13 H17.375 L50.625 51 H46.625 Z"/>' +
+      '<g clip-path="url(#cp' + top + ')"><rect class="sweep" x="-40" y="-10" width="22" height="90" fill="url(#sh' + top + ')" transform="rotate(25)"/></g>';
+    host.appendChild(svg);
+    return { svg: svg, a: svg.querySelector('.pa'), b: svg.querySelector('.pb'), c: svg.querySelector('.pc'), c2: svg.querySelector('.pc2'), sweep: svg.querySelector('.sweep') };
+  }
+  function animMark(m, t, t0, k) {
+    k = k || 1;
+    var uc = E.io(prog(t, t0, .8 * k)); m.c.style.strokeDasharray = '1'; m.c.style.strokeDashoffset = String(1 - uc);
+    m.c.style.opacity = String(1 - prog(t, t0 + .9 * k, .3));
+    m.c2.style.opacity = String(E.out3(prog(t, t0 + .55 * k, .45 * k)));
+    var ua = E.back(prog(t, t0 + .5 * k, .7 * k)), ub = E.back(prog(t, t0 + .65 * k, .7 * k));
+    m.a.style.transform = 'translate(' + (-26 * (1 - ua)) + 'px,' + (26 * (1 - ua)) + 'px)'; m.a.style.opacity = String(prog(t, t0 + .5 * k, .25));
+    m.b.style.transform = 'translate(' + (26 * (1 - ub)) + 'px,' + (-26 * (1 - ub)) + 'px)'; m.b.style.opacity = String(prog(t, t0 + .65 * k, .25));
+    m.sweep.setAttribute('x', String(-40 + E.io(prog(t, t0 + 1.25 * k, .7)) * 110));
+    var pop = prog(t, t0 + 1.15 * k, .5), sc = 1 + .06 * Math.sin(pop * Math.PI);
+    m.svg.style.transform = 'scale(' + sc + ')';
+    m.svg.style.filter = 'drop-shadow(0 0 ' + (10 + 40 * Math.sin(pop * Math.PI)) + 'px rgba(31,111,235,.55))';
+  }
+
+  /* ---------- знак Литейного цеха: слова и «№1», который наливается расплавом ---------- */
+  function buildLc(host, top, scale) {
+    var o = {};
+    o.top = letters(host, 'lc-top', 'Литейный цех', top);
+    if (scale) o.top.box.style.fontSize = (46 * scale) + 'px';
+    var num = el('div', 'word'); num.style.top = (top + 70 * (scale || 1)) + 'px';
+    var n = el('span', 'lc-num', '<span class="no">№</span>1'); if (scale) n.style.fontSize = (380 * scale) + 'px';
+    num.appendChild(n); host.appendChild(num); o.num = n;
+    return o;
+  }
+  function animLc(o, t, t0) {
+    animWord(o.top.spans, t, t0, .045);
+    var u = E.io(prog(t, t0 + .35, 1.3));                 // металл заполняет цифру снизу вверх
+    o.num.style.setProperty('--lvl', (100 - u * 100).toFixed(2) + '%');
+    var a = E.out3(prog(t, t0 + .3, .5));
+    o.num.style.opacity = String(a);
+    o.num.style.transform = 'translateY(' + (40 * (1 - a)) + 'px)';
+    var heat = .45 + .2 * Math.sin(t * 3.1) + .4 * Math.exp(-Math.pow((t - t0 - 1.6) / .4, 2));
+    o.num.style.filter = 'drop-shadow(0 18px ' + (40 + 50 * heat) + 'px rgba(255,106,19,' + (.35 + .3 * heat).toFixed(2) + '))';
+  }
+
+  /* ---------- сцены: заставка (0–4), о заказчике (4–10), финал (38–42) ---------- */
+  function buildScenes(site) {
+    var intro = document.getElementById('intro'), about = document.getElementById('about'), fin = document.getElementById('final');
+    [intro, about, fin].forEach(function (h) { h.appendChild(el('div', 'glow')); });
+    scenes.intro = { host: intro, grid: buildGrid(intro) };
+    scenes.about = { host: about, grid: buildGrid(about) };
+    scenes.fin = { host: fin, grid: buildGrid(fin) };
+    if (V === 'litceh') {
+      [intro, about, fin].forEach(function (h) { h.insertBefore(el('div', 'melt'), h.firstChild); });
+      scenes.intro.sparks = buildSparks(intro, 46); scenes.about.sparks = buildSparks(about, 30); scenes.fin.sparks = buildSparks(fin, 40);
+      scenes.intro.lc = buildLc(intro, 560);
+      scenes.intro.div = divider(intro, 1080);
+      scenes.intro.sl = slogan(intro, 1120, 'Литьё из металла на заказ', 'по образцу');
+      /* о цехе: металлы */
+      var tg = el('div', 'txt'); tg.style.top = '330px';
+      tg.innerHTML = '<div class="ln tag"><span>Литейный цех №1</span></div><div class="ln head" style="font-size:84px;line-height:1.05;margin-top:20px"><span>Литейные работы</span></div>';
+      about.appendChild(tg); scenes.about.head = [].slice.call(tg.querySelectorAll('.ln span'));
+      var MET = [['Чугун', 'Fe·C', 'linear-gradient(180deg,#d9d9d9,#6b6b6b)'], ['Сталь', 'Fe', 'linear-gradient(180deg,#f2f6fb,#8796a8)'],
+        ['Алюминий', 'Al', 'linear-gradient(180deg,#ffffff,#b8c0c8)'], ['Бронза', 'Cu·Sn', 'linear-gradient(180deg,#ffd9a0,#b0672a)']];
+      var mw = el('div', 'metals');
+      scenes.about.metals = MET.map(function (m, i) {
+        var r = el('div', 'metal', '<span class="n">0' + (i + 1) + '</span><span class="w" style="background-image:' + m[2] + '">' + m[0] + '</span><span class="e">' + m[1] + '</span>');
+        mw.appendChild(r); return r;
+      });
+      about.appendChild(mw);
+      var tail = el('div', 'txt'); tail.style.top = '1290px';
+      tail.innerHTML = '<div class="ln sub"><span>и другие металлы.</span></div><div class="ln head" style="font-size:64px;line-height:1.1;margin-top:18px"><span>Изготовим отливки</span></div><div class="ln head" style="font-size:64px;line-height:1.1"><span><em>любой сложности</em></span></div>';
+      about.appendChild(tail); scenes.about.tail = [].slice.call(tail.querySelectorAll('.ln span'));
+      /* финал */
+      scenes.fin.lc = buildLc(fin, 330, .78);
+      scenes.fin.div = divider(fin, 980);
+      scenes.fin.sl = slogan(fin, 760, 'Литьё из металла на заказ');
+      scenes.fin.sl[0].parentNode.parentNode.style.top = '800px';
+      var globe = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.8 3.9 6 3.9 9.5S14.6 18.7 12 21.5M12 2.5C9.4 5.3 8.1 8.5 8.1 12s1.3 6.7 3.9 9.5"/></svg>';
+      var ct = el('div', 'contacts'); ct.style.top = '1060px';
+      scenes.fin.rows = [el('div', '', '<span class="ic">' + globe + '</span><span>litceh.ru<span class="note">чугун · сталь · алюминий · бронза</span></span>')];
+      scenes.fin.rows.forEach(function (r) { ct.appendChild(r); });
+      fin.appendChild(ct);
+    } else {
+      scenes.intro.sparks = buildSparks(intro, 26); scenes.fin.sparks = buildSparks(fin, 22);
+      scenes.intro.mark = buildMark(intro, 340, 470);
+      scenes.intro.word = letters(intro, 'xword', 'X-PTO', 880).spans;
+      scenes.intro.div = divider(intro, 1070);
+      scenes.intro.sl = slogan(intro, 1110, 'Монтаж храмовых дверей', 'Елпатьево · Ярославская область');
+      /* заказчик и подрядчик */
+      var a = el('div', 'txt'); a.style.top = '470px';
+      a.innerHTML = '<div class="ln tag"><span>Заказчик</span></div>' +
+        '<div class="ln head" style="font-size:118px;line-height:1.02;margin-top:20px"><span>Литейный цех №1</span></div>' +
+        '<div class="ln sub" style="margin-top:22px"><span>литьё из металла на заказ</span></div>';
+      about.appendChild(a); scenes.about.a = [].slice.call(a.querySelectorAll('.ln span'));
+      var rl = el('div', 'rule'); rl.style.cssText = 'position:absolute;left:72px;top:900px;width:300px'; about.appendChild(rl); scenes.about.rule = rl;
+      var b = el('div', 'txt'); b.style.top = '980px';
+      b.innerHTML = '<div class="ln tag"><span>Монтаж</span></div>' +
+        '<div class="ln head" style="font-size:150px;line-height:1;margin-top:20px"><span>X-PTO</span></div>' +
+        '<div class="ln sub" style="margin-top:22px"><span>своей командой, на объекте</span></div>';
+      about.appendChild(b); scenes.about.b = [].slice.call(b.querySelectorAll('.ln span'));
+      /* финал */
+      scenes.fin.mark = buildMark(fin, 240, 320);
+      scenes.fin.word = letters(fin, 'xword', 'X-PTO', 620).spans;
+      document.querySelector('#final .xword').style.fontSize = '128px';
+      scenes.fin.sl = slogan(fin, 790, 'Документальное сопровождение', 'и монтаж на объекте');
+      scenes.fin.div = divider(fin, 975);
+      var globe2 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.8 3.9 6 3.9 9.5S14.6 18.7 12 21.5M12 2.5C9.4 5.3 8.1 8.5 8.1 12s1.3 6.7 3.9 9.5"/></svg>';
+      var phone = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 3.5h3.2l1.6 4.2-2.1 1.4a11 11 0 0 0 7.2 7.2l1.4-2.1 4.2 1.6V19a2 2 0 0 1-2 2C10.6 21 3 13.4 3 5.5a2 2 0 0 1 2-2z"/></svg>';
+      var ct2 = el('div', 'contacts'); ct2.style.top = '1040px';
+      scenes.fin.rows = [[globe2, site.base_url.replace(/^https?:\/\//, '')], [phone, site.contacts.phone_display],
+        ['<img src="../../assets/img/icons/telegram.png" alt="">', site.contacts.telegram_display]].map(function (r) {
+        var d = el('div', '', '<span class="ic">' + r[0] + '</span><span>' + r[1] + '</span>'); ct2.appendChild(d); return d; });
+      fin.appendChild(ct2);
+      var pt = el('div', 'partner', 'Литьё: <b>Литейный цех №1</b> · litceh.ru'); pt.style.top = '1420px'; fin.appendChild(pt);
+      scenes.fin.rows.push(pt);
+    }
+    /* значок в углу на кадрах */
+    var br = document.getElementById('brand');
+    br.innerHTML = V === 'xpto'
+      ? '<svg viewBox="0 0 64 64"><path fill="#1f6feb" fill-rule="evenodd" d="M27 32 H37 L16 56 H6 Z M30 32 H34 L17.375 51 H13.375 Z"/><path fill="currentColor" fill-rule="evenodd" d="M48 8 H58 L37 32 H27 Z M46.625 13 H50.625 L34 32 H30 Z"/><path fill="currentColor" fill-rule="evenodd" d="M6 8 H16 L58 56 H48 Z M13.375 13 H17.375 L50.625 51 H46.625 Z"/></svg><b>X-PTO</b>'
+      : '<span class="lc">Литейный цех<i>№1</i></span>';
+  }
+
+  function seekIntro(t) {
+    var s = scenes.intro;
+    if (!sceneOpacity(s.host, t, 0.15, 3.75)) return;
+    animGrid(s.grid, t, 0);
+    if (s.sparks) animSparks(s.sparks, t, V === 'litceh' ? 1 : .5);
+    if (V === 'litceh') animLc(s.lc, t, .25);
+    else { animMark(s.mark, t, .2, 1); animWord(s.word, t, 1.15); }
+    var ud = E.out3(prog(t, 1.75, .8)); s.div.style.transform = 'scaleX(' + ud + ')'; s.div.style.opacity = String(ud);
+    s.sl.forEach(function (n, i) { animLine(n, t, 1.95 + i * .22); });
+  }
+  function seekAbout(t) {
+    var s = scenes.about, a0 = 4.05;
+    if (!sceneOpacity(s.host, t, a0, 9.6)) return;
+    animGrid(s.grid, t, a0 - .2);
+    if (s.sparks) animSparks(s.sparks, t, .7);
+    if (V === 'litceh') {
+      s.head.forEach(function (n, i) { animLine(n, t, a0 + .1 + i * .15); });
+      s.metals.forEach(function (r, i) {
+        var u = E.out5(prog(t, a0 + .7 + i * .5, .8));
+        r.style.opacity = String(u); r.style.transform = 'translateX(' + (-90 * (1 - u)) + 'px)';
+        var w = r.querySelector('.w'), hot = Math.exp(-Math.pow((t - (a0 + 1.0 + i * .5)) / .35, 2));
+        w.style.filter = 'drop-shadow(0 0 ' + (30 * hot) + 'px rgba(255,150,60,' + (.9 * hot).toFixed(2) + '))';
+      });
+      s.tail.forEach(function (n, i) { animLine(n, t, a0 + 3.1 + i * .2); });
+    } else {
+      s.a.forEach(function (n, i) { animLine(n, t, a0 + .1 + i * .18); });
+      var ur = E.io(prog(t, a0 + 1.3, .9)); s.rule.style.transform = 'scaleX(' + ur + ')'; s.rule.style.transformOrigin = '0 50%';
+      s.b.forEach(function (n, i) { animLine(n, t, a0 + 1.9 + i * .18); });
+    }
+  }
+  function seekFinal(t) {
+    var s = scenes.fin, t0 = 38.1;
+    if (!sceneOpacity(s.host, t, t0, null)) return;
+    animGrid(s.grid, t, t0 - .2);
+    if (s.sparks) animSparks(s.sparks, t, V === 'litceh' ? .8 : .4);
+    if (V === 'litceh') animLc(s.lc, t, t0 + .05);
+    else { animMark(s.mark, t, t0, .8); animWord(s.word, t, t0 + .7); }
+    var ud = E.out3(prog(t, t0 + 1.2, .7)); s.div.style.transform = 'scaleX(' + ud + ')'; s.div.style.opacity = String(ud);
+    s.sl.forEach(function (n, i) { animLine(n, t, t0 + 1.0 + i * .15); });
+    s.rows.forEach(function (r, i) {
+      var v = E.out5(prog(t, t0 + 1.45 + i * .18, .8));
+      r.style.opacity = String(v); r.style.transform = 'translateX(' + (-60 * (1 - v)) + 'px)';
+    });
+  }
+
+  function seekShots(t) {
+    var waits = [];
+    SHOTS.forEach(function (S) {
+      var vis = t >= S.t0 && t < S.until;
+      S.el.style.display = vis ? '' : 'none';
+      if (!vis) return;
+      S.el.style.opacity = String(E.sine(prog(t, S.t0, S.f)));
+      var u = prog(t, S.t0, S.until - S.t0);
+      if (S.card) {
+        S.cam.style.transform = 'scale(' + (1 + .06 * u) + ')';
+        var ci = E.out5(prog(t, S.t0 + .1, 1.0));
+        S.cardEl.style.transform = 'translateY(' + (90 * (1 - ci)) + 'px) scale(' + (.94 + .06 * ci) + ')';
+        S.specs.forEach(function (p, i) {
+          var a = S.t0 + .7 + i * .35, v = E.out5(prog(t, a, .7)), cnt = E.out3(prog(t, a, 1.1));
+          p.n.style.opacity = String(v); p.n.style.transform = 'translateY(' + (60 * (1 - v)) + 'px)';
+          var n = Math.round(p.q.v * cnt);
+          p.v.innerHTML = (p.q.pre ? '<small>' + p.q.pre + '</small>' : '') + n + (p.q.unit ? '<small>' + p.q.unit + '</small>' : '');
+        });
+      } else {
+        var c = S.mv, s = pair(c.s, u), r = pair(c.r, u), ex = (S.bw * s - W) / 2, ey = (S.bh * s - H) / 2;
+        S.cam.style.transform = 'translate(' + (-pair(c.x, u) * ex) + 'px,' + (-pair(c.y, u) * ey) + 'px) scale(' + s + ') rotate(' + r + 'deg)';
+      }
+      if (S.clipObj) {
+        var cl = S.clipObj, i = Math.max(0, Math.min(cl.frames - 1, Math.round((t - cl.at) * 60)));
+        var src = frameSrc(cl, i);
+        if (S.imgEl.getAttribute('src') !== src) { S.imgEl.src = src; waits.push(S.imgEl.decode().catch(function () {})); }
+        if (S.bgImg && S.bgImg.getAttribute('src') !== src) { S.bgImg.src = src; waits.push(S.bgImg.decode().catch(function () {})); }
+      }
+    });
+    return waits;
+  }
+
+  function seekTexts(t) {
+    TEXTS.forEach(function (T) {
+      var vis = t >= T.in - .05 && t < T.out + .6;
+      T.el.style.display = vis ? '' : 'none';
+      if (!vis) return;
+      var q = E.in3(prog(t, T.out, .5));
+      T.el.style.opacity = String(1 - q); T.el.style.transform = 'translateY(' + (-36 * q) + 'px)';
+      T.el.style.filter = q > 0 ? 'blur(' + (10 * q) + 'px)' : '';
+      T.parts.forEach(function (P) {
+        var a = T.in + P.d;
+        if (P.kind === 'line') { animLine(P.n, t, a, 1.0); if (P.ls) P.n.style.letterSpacing = (0.2 + .3 * (1 - E.out3(prog(t, a, 1.6)))) + 'em'; }
+        else if (P.kind === 'rule') { P.n.style.transform = 'scaleX(' + E.io(prog(t, a, .9)) + ')'; }
+        else if (P.kind === 'chip') { var uc = E.back(prog(t, a, .6)); P.n.style.opacity = String(prog(t, a, .25)); P.n.style.transform = 'translateY(' + (40 * (1 - uc)) + 'px) scale(' + (.85 + .15 * uc) + ')'; }
+      });
+    });
+  }
+
+  /* свет на сменах; в монтаже — короткие вспышки на каждой смене (как искра сварки) */
+  var LEAKS = [{ t: 4.0, a: .5, x: 20, y: 30 }, { t: 9.9, a: .45, x: 75, y: 25 }, { t: 15.9, a: .35, x: 80, y: 60 },
+    { t: 21.9, a: .35, x: 15, y: 40 }, { t: 34.1, a: .5, x: 50, y: 30 }, { t: 38.1, a: .4, x: 50, y: 40 }];
+  var CUTS = [28.0, 29.0, 30.0, 31.0, 32.0, 33.0];
+  function seekLight(t) {
+    var a = 0, x = 50, y = 40;
+    LEAKS.forEach(function (L) { var g = Math.exp(-Math.pow((t - L.t) / .35, 2)) * L.a; if (g > a * .5) { x = L.x + (t - L.t) * 30; y = L.y; } a += g; });
+    var lk = document.getElementById('leak'); lk.style.opacity = String(Math.min(.8, a)); lk.style.setProperty('--lx', x + '%'); lk.style.setProperty('--ly', y + '%');
+    var f = 0;
+    CUTS.forEach(function (c) { if (t >= c) f = Math.max(f, Math.exp(-(t - c) / .09) * .38); });
+    document.getElementById('flash').style.opacity = String(f);
+    var br = document.getElementById('brand'), bu = E.out3(prog(t, 10.2, .8)) * (1 - E.in3(prog(t, 37.6, .5)));
+    br.style.opacity = String(bu * .92); br.style.transform = 'translateX(' + (-30 * (1 - bu)) + 'px)';
+    br.style.display = (t > 21.7 && t < 28.3) ? 'none' : '';   // на карточке с цифрами значок лишний
+  }
+
+  window.seek = function (t) {
+    var w = seekShots(t);
+    seekTexts(t); seekLight(t);
+    seekIntro(t); seekAbout(t); seekFinal(t);
+    return Promise.all(w);
+  };
+
+  window.READY = Promise.all([
+    fetch('reels/dveri.json').then(function (r) { return r.json(); }),
+    fetch('../../data/site.json').then(function (r) { return r.json(); })
+  ]).then(function (res) {
+    var cfg = res[0], site = res[1];
+    cfg.clips.forEach(function (c) { c.frames = Math.round((c.until - c.at) * cfg.fps); CLIPS[c.name] = c; });
+    var dims = SHOTS.filter(function (S) { return S.img; }).map(function (S) {
+      return new Promise(function (ok) { var i = new Image(); i.onload = function () { S.w = i.naturalWidth; S.h = i.naturalHeight; ok(); }; i.src = DIR + S.img; });
+    });
+    return Promise.all(dims).then(function () {
+      SHOTS.forEach(buildShot);
+      TEXTS.forEach(buildText);
+      buildScenes(site);
+      return document.fonts.ready;
+    }).then(function () { return window.seek(0); });
+  });
+})();
+</script>
+</body>
+</html>
