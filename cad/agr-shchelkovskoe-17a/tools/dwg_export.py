@@ -336,7 +336,9 @@ def elevation(items, topo, d, right, cut=None):
             continue
         lines = []
         if k not in ('topo', 'found', 'floor', 'ceiling'):
-            E = feature_edges(L, F_)
+            # поручни — трубы: грани триангуляции Revit идут через 20–25°, и порог 0,35 рад рисовал каждую
+            # (32 тыс. отрезков, файл не проходил в конвертер); у труб — только настоящие изломы
+            E = feature_edges(L, F_, angle=0.8 if k == 'IfcRailing' else 0.35)
             if len(E):
                 segs = [LineString([(a[:2] @ right[:2], a[2]), (b[:2] @ right[:2], b[2])]) for a, b in E]
                 ml = unary_union([s for s in segs if s.length > 0.02])
@@ -357,6 +359,9 @@ def draw_elevation(msp, doc, parts, off, layer_prefix):
             # видимые рёбра — отрезками по два узла (60 тыс.); стыкующиеся сливаются в полилинии
             if lines.geom_type == 'MultiLineString':
                 lines = linemerge(set_precision(lines, 1e-4))
+                # обрезки короче 1 см (0,1 мм на листе М 1:100) — следы нарезки по силуэтам, их тысячи
+                if lines.geom_type == 'MultiLineString':
+                    lines = MultiLineString([g for g in lines.geoms if g.length >= 0.01])
             outline(msp, shift(lines, ox, oy), ly)
 
 
