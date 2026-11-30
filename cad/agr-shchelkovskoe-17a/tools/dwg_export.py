@@ -22,7 +22,8 @@ import numpy as np
 import trimesh
 from ezdxf.enums import TextEntityAlignment
 from shapely.geometry import LineString, MultiLineString, Polygon, box
-from shapely.ops import unary_union
+from shapely import set_precision
+from shapely.ops import linemerge, unary_union
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -63,7 +64,9 @@ def lay(doc, name, color, lw=25, ltype='Continuous'):
 
 
 def pl(msp, coords, layer, closed=False, **kw):
-    pts = [(float(x), float(y)) for x, y in coords]
+    # координаты в метрах до 0,1 мм: 16 знаков после запятой раздували «Разрезы и фасады» до 13 МБ,
+    # и онлайн-конвертер DWG его не принимал
+    pts = [(round(float(x), 4), round(float(y), 4)) for x, y in coords]
     if len(pts) < 2:
         return None
     return msp.add_lwpolyline(pts, close=closed, dxfattribs={'layer': layer, **kw})
@@ -351,6 +354,9 @@ def draw_elevation(msp, doc, parts, off, layer_prefix):
         g = shift(vis, ox, oy)
         outline(msp, g, ly)
         if lines is not None and not getattr(lines, 'is_empty', True):
+            # видимые рёбра — отрезками по два узла (60 тыс.); стыкующиеся сливаются в полилинии
+            if lines.geom_type == 'MultiLineString':
+                lines = linemerge(set_precision(lines, 1e-4))
             outline(msp, shift(lines, ox, oy), ly)
 
 
