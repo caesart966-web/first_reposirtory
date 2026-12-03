@@ -69,6 +69,10 @@ def pl(msp, coords, layer, closed=False, **kw):
     pts = [(round(float(x), 4), round(float(y), 4)) for x, y in coords]
     if len(pts) < 2:
         return None
+    # след меньше 2 мм (вырожденный треугольник сетки, торец трубы под углом) — в чертеже пустая полилиния
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    if max(max(xs) - min(xs), max(ys) - min(ys)) < 0.002:
+        return None
     return msp.add_lwpolyline(pts, close=closed, dxfattribs={'layer': layer, **kw})
 
 
@@ -96,6 +100,10 @@ def outline(msp, geom, layer, **kw):
         return
     for g in (geom.geoms if hasattr(geom, 'geoms') else [geom]):
         if g.geom_type == 'Polygon':
+            # после simplify() крошечный след (излом поручня 03.12) вырождается в три совпадающие точки —
+            # пустая полилиния в чертеже
+            if g.area < 1e-6:
+                continue
             pl(msp, list(g.exterior.coords)[:-1], layer, True, **kw)
             for h in g.interiors:
                 pl(msp, list(h.coords)[:-1], layer, True, **kw)
