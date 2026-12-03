@@ -205,13 +205,8 @@ def plan(ar_path, areas_path, out_dxf):
         if fp is not None:
             outline(msp, fp.simplify(0.005), 'АР_Крыльца_лестницы_пандусы')
         if cls in ('IfcStair', 'IfcRamp'):
-            m = trimesh.Trimesh(vertices=V, faces=F, process=False)
-            ev = V[m.edges_unique]
-            flat = np.abs(ev[:, 0, 2] - ev[:, 1, 2]) < 1e-3
-            for a, b in ev[flat]:
-                la, lb = frame.w2l([a[:2], b[:2]])
-                if np.linalg.norm(la - lb) > 0.25:
-                    pl(msp, [la, lb], 'АР_Крыльца_лестницы_пандусы')
+            for la, lb in PI.step_edges(V, F):
+                pl(msp, [la, lb], 'АР_Крыльца_лестницы_пандусы')
 
     # помещения
     rooms = []

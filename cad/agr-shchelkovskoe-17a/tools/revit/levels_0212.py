@@ -36,6 +36,7 @@ RAMP_RAILS = ('27ZE0Oj5179gAyK$3FrJcq', '27ZE0Oj5179gAyK$3FrJcu')        # 43103
 STAIR_RAILS = ('03NymuFWHAeP$J9qSJioe4', '03NymuFWHAeP$J9qSJioGI')        # 431848, 432382
 Y_LOW, Y_HIGH, Z_LOW_OLD = -380.0, 6001.87, 154211.81
 X_SPLIT = -1631.0                     # между маршами пандуса
+X_KINK = -2080.0                      # излом поручня лестницы: над площадкой горизонтально, дальше — вдоль ступеней
 
 
 def geom(e):
@@ -58,9 +59,9 @@ def z_rail_old(x):                    # линия ступеней прежне
 
 
 def z_rail_new(x):
-    if x <= -2080.0:
+    if x <= X_KINK:
         return WALK
-    return WALK + 500.0 / 900.0 * (x + 2080.0) if x < -1180.0 else 154850.0
+    return WALK + 500.0 / 900.0 * (x - X_KINK) if x < -1180.0 else 154850.0
 
 
 def d_stair(x):
@@ -83,10 +84,48 @@ def surf_new(x):
     return 154850.0
 
 
+def split_x(V, F, x0, eps=1e-6):
+    """Треугольники, пересекающие плоскость x = x0, делятся по ней; новые вершины на рёбрах общие для соседей.
+    Прутья ограждения — трубы с вершинами только на концах: без этого сдвиг по высоте с изломом в x0 оставлял
+    их прямыми (поручень шёл одной прямой от площадки до верха, стойки до него не доставали)."""
+    V = [list(v) for v in V]
+    cache = {}
+
+    def cut(i, j):
+        k = (min(i, j), max(i, j))
+        if k not in cache:
+            a, b = np.array(V[i]), np.array(V[j])
+            t = (x0 - a[0]) / (b[0] - a[0])
+            p = a + t * (b - a)
+            p[0] = x0
+            V.append(p.tolist())
+            cache[k] = len(V) - 1
+        return cache[k]
+
+    out = []
+    for f in F:
+        s = [0 if abs(V[i][0] - x0) < eps else (1 if V[i][0] > x0 else -1) for i in f]
+        if not (1 in s and -1 in s):
+            out.append(list(f))
+            continue
+        if 0 in s:                                       # вершина на плоскости, две другие — по разные стороны
+            r = s.index(0)
+            a, b, c = f[r], f[(r + 1) % 3], f[(r + 2) % 3]
+            m = cut(b, c)
+            out += [[a, b, m], [a, m, c]]
+            continue
+        r = [k for k in range(3) if s[k] != s[(k + 1) % 3] and s[k] != s[(k + 2) % 3]][0]   # одна по свою сторону
+        a, b, c = f[r], f[(r + 1) % 3], f[(r + 2) % 3]
+        mab, mca = cut(a, b), cut(c, a)
+        out += [[a, mab, mca], [mab, b, c], [mab, c, mca]]
+    return np.array(V), np.array(out)
+
+
 def move_stair_rail(V, F):
     """Стойки (отдельные бруски 20×20, выше 500 мм): низ — на новую ступень, верх — с поручнем, между — линейно;
-    поручни и нижний брус — по новой линии ступеней."""
+    поручни и нижний брус — по новой линии ступеней (прутья сначала делятся в точке излома X_KINK)."""
     import trimesh
+    V, F = split_x(V, F, X_KINK)
     out = V.copy()
     tm = trimesh.Trimesh(V, F, process=False)
     lab = trimesh.graph.connected_component_labels(tm.face_adjacency, node_count=len(F))
@@ -108,7 +147,7 @@ def move_stair_rail(V, F):
         done[vi] = True
     rest = ~done
     out[rest, 2] = V[rest, 2] + np.array([d_stair(x) for x in V[rest, 0]])
-    return out, posts
+    return out, F, posts
 
 
 def stair_solid():
@@ -175,7 +214,7 @@ def main(ar_path, bio_path, out):
             L_new = math.hypot(Y_HIGH - Y_LOW, Vr2[:, 2].max() - WALK)
             d_len = L_new - L_old
         else:
-            V2, _ = move_stair_rail(Vg, Fg)
+            V2, Fg, _ = move_stair_rail(Vg, Fg)
             d_len = (900.0 + math.hypot(900.0, 500.0)) - math.hypot(1800.0, 900.0)
         L0 = ue.get_psets(e)['RusSet_Quantities']['RUS_Length']
         rails.append({'guid': gid, 'name': e.Name.split(':')[-1], 'verts': V2.round(3).tolist(), 'faces': Fg.tolist(),
@@ -215,6 +254,21 @@ def main(ar_path, bio_path, out):
                 top = Z_LOW_OLD + (Y_HIGH - Y_LOW) * 0 + (154530.91 - WALK) * (y - Y_LOW) / (Y_HIGH - Y_LOW) + WALK - Z_LOW_OLD
                 gaps.append(round(float(P[:, 2].min() - top), 1))
         print('   %s: низ стоек над новой поверхностью, мм: %s' % (r['name'], gaps))
+        if r['guid'] in STAIR_RAILS:
+            # верх стойки — внутри верхнего поручня (как было: стойка входит в трубу на несколько мм)
+            tm = trimesh.Trimesh(V2, F2, process=False)
+            tops = []
+            for c in range(lab.max() + 1):
+                P = V2[np.unique(F2[lab == c])]
+                ext = P.max(0) - P.min(0)
+                if not (ext[0] <= 30 and ext[1] <= 30 and ext[2] > 500):
+                    continue
+                x = P[:, 0].mean()
+                sec = tm.section(plane_origin=[x, 0, 0], plane_normal=[1, 0, 0])
+                z = np.array(sec.vertices)[:, 2] if sec is not None else np.zeros(0)
+                z = z[z > P[:, 2].max() - 60]
+                tops.append((round(float(x)), round(float(P[:, 2].max() - z.min()), 1) if len(z) else None))
+            print('   %s: верх стоек относительно низа поручня, мм (x, заход): %s' % (r['name'], tops))
 
 
 if __name__ == '__main__':

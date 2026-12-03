@@ -81,6 +81,21 @@ def shapes(f, classes):
     return out
 
 
+def step_edges(V, F, min_len=0.25):
+    """Кромки ступеней и площадок для плана: горизонтальные рёбра на изломе поверхности или на краю сетки.
+    Диагонали триангуляции внутри плоской грани (на площадке они складывались в крест — знак проёма) не берутся."""
+    m = trimesh.Trimesh(vertices=V, faces=F, process=True)
+    if len(m.faces) == 0:
+        return []
+    sharp = m.face_adjacency_edges[m.face_adjacency_angles > 0.1]
+    e = np.sort(m.edges, axis=1)
+    u, cnt = np.unique(e, axis=0, return_counts=True)
+    E = np.vstack([sharp, u[cnt == 1]]) if (cnt == 1).any() else sharp
+    ev = m.vertices[E]
+    ev = ev[(np.abs(ev[:, 0, 2] - ev[:, 1, 2]) < 1e-3) & (np.linalg.norm(ev[:, 0, :2] - ev[:, 1, :2], axis=1) > min_len)]
+    return [frame.w2l([a[:2], b[:2]]) for a, b in ev]
+
+
 def section(V, F, z):
     m = trimesh.Trimesh(vertices=V, faces=F, process=False)
     sec = m.section(plane_origin=[0, 0, z], plane_normal=[0, 0, 1])
@@ -168,15 +183,9 @@ def draw(ifc_path, out_png, out_json, areas=None, dpi=300, size=(10.08, 8.62)):
         else:
             fill(fp, fc='none', ec='#555555', lw=0.45, zorder=3)
             if cls in ('IfcStair', 'IfcRamp'):
-                # ступени: рёбра горизонтальных граней на разных отметках
-                m = trimesh.Trimesh(vertices=V, faces=F, process=False)
-                edges = m.edges_unique
-                ev = V[edges]
-                flat = np.abs(ev[:, 0, 2] - ev[:, 1, 2]) < 1e-3
-                for a, b in ev[flat]:
-                    la, lb = frame.w2l([a[:2], b[:2]])
-                    if np.linalg.norm(la - lb) > 0.25:
-                        ax.plot([la[0], lb[0]], [la[1], lb[1]], color='#666666', lw=0.25, zorder=3)
+                # ступени: горизонтальные кромки на изломах (проступи, площадки)
+                for la, lb in step_edges(V, F):
+                    ax.plot([la[0], lb[0]], [la[1], lb[1]], color='#666666', lw=0.25, zorder=3)
 
     # разрез стен и колонн
     cut = shapes(f, ['IfcWall', 'IfcColumn'])
