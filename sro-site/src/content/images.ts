@@ -226,6 +226,27 @@ export const IMAGES = {
     height: 860,
     position: '55% 45%',
   },
+  // 03.12.2026 — тоже куски кадров из шапок услуг (CREDITS.md, «Шапки
+  // статей 03.12.2026»): кодексы — из «Подбора и проверки СРО», стол
+  // переговоров — из «Специалистов НРС», без лиц.
+  articleUroven: {
+    src: './img/article-uroven.webp',
+    srcAvif: './img/article-uroven.avif',
+    alt: 'Тома «Градостроительный кодекс РФ» и «Законодательство о СРО» на столе у окна',
+    width: 1200,
+    height: 892,
+    // На телефоне рамка узкая: слева окно и ноутбук, крупные буквы
+    // корешков не ложатся под текст. На компьютере кадр по ширине целиком.
+    position: '12% 50%',
+  },
+  articleNrs: {
+    src: './img/article-nrs.webp',
+    srcAvif: './img/article-nrs.avif',
+    alt: 'Стол переговоров: бумаги, кружки, ноутбук и руки с ручкой',
+    width: 1600,
+    height: 800,
+    position: '40% 25%',
+  },
   articleRegion: {
     src: './img/article-region.webp',
     srcAvif: './img/article-region.avif',
